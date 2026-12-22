@@ -1,0 +1,4 @@
+Initial connected Cloudflare Workers build trigger.
+Production branch: main
+App entry: public/index.html
+Wrangler config: wrangler.jsonc
