@@ -24,7 +24,7 @@ catch { Write-Host "zkemkeeper SDK/COM unavailable." -ForegroundColor Red; throw
 $connected = $false
 try {
   $connected = $zk.Connect_Net($DeviceIP, $DevicePort)
-  if (-not $connected) { throw "Could not connect to device $DeviceIP:$DevicePort" }
+  if (-not $connected) { throw "Could not connect to device ${DeviceIP}:$DevicePort" }
   try { $zk.SetCommPassword($CommKey) | Out-Null } catch {}
   if (-not $zk.ReadAllUserID()) { throw "Could not read device user list." }
 
