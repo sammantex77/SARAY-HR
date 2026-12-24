@@ -891,4 +891,17 @@ const localStamp=stamp=>{const d=new Date(stamp);if(isNaN(d))return null;return 
  apply();
 })();
 </script>
+
+<script>
+// SARAY live attendance start date: 2026-12-25. Keep historical test dates out of default reports.
+(()=>{
+ const cutoff='2026-12-25';
+ const from=document.getElementById('repFrom');
+ const to=document.getElementById('repTo');
+ if(from){from.min=cutoff;if(!from.value||from.value<cutoff)from.value=cutoff;}
+ if(to){to.min=cutoff;if(!to.value||to.value<cutoff)to.value=cutoff;}
+ if(from)from.addEventListener('change',()=>{if(from.value<cutoff)from.value=cutoff;if(to&&to.value<from.value)to.value=from.value;});
+ if(to)to.addEventListener('change',()=>{if(to.value<cutoff)to.value=cutoff;if(from&&from.value<cutoff)from.value=cutoff;});
+})();
+</script>
 </body></html>
