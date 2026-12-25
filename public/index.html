@@ -182,6 +182,7 @@
 <input id="repEditAddress" placeholder="العنوان"/>
 <select id="repEditDepartment"><option value="">اختر القسم / الإدارة</option></select>
 <input id="repEditJob" placeholder="المسمى الوظيفي"/>
+<select id="repEditWorkShift"><option value="day_8_18">نهاري 08:00–18:00</option><option value="day_8_20">نهاري طويل 08:00–20:00</option><option value="night_20_8">ليلي 20:00–08:00</option></select>
 <input aria-label="تاريخ التعيين" id="repEditHire" type="date"/>
 <input id="repEditSalary" min="0" placeholder="الراتب الأساسي الشهري" step="0.01" type="number"/>
 <input id="repEditAdditionalSalary" min="0" placeholder="إضافي شهري ثابت / بدلات (ليس ساعات إضافية)" step="0.01" type="number"/>
@@ -553,7 +554,7 @@ document.getElementById('testConnection').addEventListener('click',async()=>{con
   }catch(e){select.replaceChildren();const o=document.createElement('option');o.value=currentId||'';o.textContent=currentId?'القسم الحالي — '+currentId:'تعذر تحميل الأقسام';select.append(o);select.value=currentId||'';}
  }
  function fillEmployeeEditor(emp){
-  const vals={repEditNo:emp.employee_number,repEditName:emp.full_name,repEditNational:emp.national_id,repEditPhone:emp.phone,repEditBirth:emp.date_of_birth,repEditAddress:emp.address,repEditJob:emp.job_title,repEditHire:emp.hire_date,repEditSalary:emp.monthly_salary,repEditAdditionalSalary:emp.additional_salary,repEditLeave:emp.annual_leave_balance,repEditNotes:emp.notes};
+  const vals={repEditNo:emp.employee_number,repEditName:emp.full_name,repEditNational:emp.national_id,repEditPhone:emp.phone,repEditBirth:emp.date_of_birth,repEditAddress:emp.address,repEditJob:emp.job_title,repEditWorkShift:emp.work_shift||"day_8_18",repEditHire:emp.hire_date,repEditSalary:emp.monthly_salary,repEditAdditionalSalary:emp.additional_salary,repEditLeave:emp.annual_leave_balance,repEditNotes:emp.notes};
   Object.entries(vals).forEach(([id,v])=>{const el=$(id);if(el)el.value=v??'';});
   $('repEditDepartment').value=emp.department_id||'';$('repEditMarital').value=emp.marital_status||'';$('repEditStatus').value=emp.employment_status||'active';
  }
@@ -575,7 +576,7 @@ document.getElementById('testConnection').addEventListener('click',async()=>{con
   const emp=activeProfileEmployee;if(!emp?.id)throw new Error('لم يتم تحديد العامل الحالي.');
   const name=$('repEditName').value.trim();if(!name)throw new Error('اسم العامل مطلوب.');
   const salary=$('repEditSalary').value,additional=$('repEditAdditionalSalary').value,leave=$('repEditLeave').value;
-  const payload={full_name:name,national_id:$('repEditNational').value.trim()||null,phone:$('repEditPhone').value.trim()||null,date_of_birth:$('repEditBirth').value||null,marital_status:$('repEditMarital').value||null,address:$('repEditAddress').value.trim()||null,department_id:$('repEditDepartment').value.trim()||null,job_title:$('repEditJob').value.trim()||null,hire_date:$('repEditHire').value||null,monthly_salary:salary===''?0:Number(salary),additional_salary:additional===''?0:Number(additional),annual_leave_balance:leave===''?0:Number(leave),employment_status:$('repEditStatus').value,notes:$('repEditNotes').value.trim()||null};
+  const payload={full_name:name,national_id:$('repEditNational').value.trim()||null,phone:$('repEditPhone').value.trim()||null,date_of_birth:$('repEditBirth').value||null,marital_status:$('repEditMarital').value||null,address:$('repEditAddress').value.trim()||null,department_id:$('repEditDepartment').value.trim()||null,job_title:$('repEditJob').value.trim()||null,work_shift:$('repEditWorkShift').value||'day_8_18',hire_date:$('repEditHire').value||null,monthly_salary:salary===''?0:Number(salary),additional_salary:additional===''?0:Number(additional),annual_leave_balance:leave===''?0:Number(leave),employment_status:$('repEditStatus').value,notes:$('repEditNotes').value.trim()||null};
   const btn=$('repEditSave');btn.disabled=true;editStatus.textContent='جارٍ حفظ التعديلات في Supabase…';
   try{const updated=await writeApi('employees?id=eq.'+encodeURIComponent(emp.id),'PATCH',payload,'return=representation');if(!Array.isArray(updated)||!updated.length)throw new Error('لم تُرجع قاعدة البيانات صفاً معدلاً. غالباً لا تسمح سياسة RLS بالتعديل لهذا الحساب.');activeProfileEmployee={...emp,...payload};fillEmployeeEditor(activeProfileEmployee);editStatus.textContent='تم حفظ بيانات العامل بنجاح في Supabase.';editStatus.style.color='#287a50';await individualEmployeeReport(from.value,to.value);}
   catch(e){editStatus.textContent='فشل حفظ البيانات: '+e.message;editStatus.style.color='#a94442';throw e;}finally{btn.disabled=false;}
