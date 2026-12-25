@@ -228,8 +228,8 @@
 <div class="notice" style="margin-top:14px">حالة التفعيل: بيانات العامل يمكن تعديلها وحفظها في employees؛ العقود يمكن إضافتها وتعديلها حسب صلاحيات RLS؛ المستندات تُرفع إلى bucket employee-files مع بياناتها في employee_documents عند تفعيل صلاحيات الكتابة. سجلات البصمة مصدرها جهاز ZKTeco وتُعرض دون تعديل يدوي حفاظاً على سجل التدقيق. لا يتم تغيير سياسات Supabase من هذه الصفحة.</div>
 </article></section>
 <section class="page" id="settings"><article class="panel"><h2>إعدادات الدوام المعتمدة</h2><div class="rows"><div class="item"><span>أيام العمل</span><b>السبت إلى الخميس</b></div><div class="item"><span>الإجازة الأسبوعية</span><b>الجمعة</b></div><div class="item"><span>بداية الدوام</span><b>08:00 صباحاً</b></div><div class="item"><span>نهاية الدوام</span><b>18:00 مساءً</b></div><div class="item"><span>الاستراحة</span><b>30 دقيقة</b></div><div class="item"><span>فترة السماح</span><b>10 دقائق — حتى 08:10</b></div><div class="item"><span>سياسة التأخير</span><b>تسجيل دون خصم تلقائي</b></div><div class="item"><span>اعتماد الإجازات</span><b>مراجعة HR ثم المدير العام</b></div></div></article></section>
-<section class="page" id="connection"><article class="panel"><div class="toolbar"><h2>اتصال قاعدة البيانات</h2><span class="tag">إعداد أولي</span></div><p class="muted">هذا الفحص يتأكد من إمكانية الوصول إلى واجهة مشروع Supabase فقط. لا يضيف أو يعدّل أو يحذف أي بيانات.</p><div class="rows"><div class="item"><span>المشروع</span><b>SARAY TEXTILE HR</b></div><div class="item"><span>رابط الخدمة</span><b dir="ltr">xuemhdyuefvkjtbmfcym.supabase.co</b></div><div class="item"><span>حالة الصلاحيات</span><b>الجداول محمية بسياسات RLS؛ الوصول يتحدد حسب دور المستخدم المسجل</b></div></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px"><button class="primary" id="testConnection">اختبار الاتصال</button><span class="muted" id="connectionStatus" role="status">لم يتم إجراء الاختبار بعد</span></div><p class="muted" style="margin-top:14px;font-size:13px">لا تضع أي Secret Key في هذه الصفحة. المفتاح العام فقط مضمّن في إعدادات الواجهة. لا تستخدم هذه النسخة لتخزين بيانات موظفين حقيقية قبل إعداد تسجيل الدخول وسياسات الوصول.</p></article></section>
-<footer class="foot">SARAY TEXTILE HR • الإصدار الحادي عشر • تسجيل دخول سحابي مفعّل • ربط بيانات الموظفين والحضور والرواتب قيد الاستكمال</footer>
+<section class="page" id="connection"><article class="panel"><div class="toolbar"><h2>اتصال قاعدة البيانات</h2><span class="tag">إعداد أولي</span></div><p class="muted">هذا الفحص يتأكد من إمكانية الوصول إلى واجهة مشروع Supabase فقط. لا يضيف أو يعدّل أو يحذف أي بيانات.</p><div class="rows"><div class="item"><span>المشروع</span><b>SARAY TEXTILE HR</b></div><div class="item"><span>رابط الخدمة</span><b dir="ltr">xuemhdyuefvkjtbmfcym.supabase.co</b></div><div class="item"><span>حالة الصلاحيات</span><b>الجداول محمية بسياسات RLS؛ الوصول يتحدد حسب دور المستخدم المسجل</b></div></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px"><button class="primary" id="testConnection">اختبار الاتصال</button><span class="muted" id="connectionStatus" role="status">لم يتم إجراء الاختبار بعد</span></div><p class="muted" style="margin-top:14px;font-size:13px">لا تضع أي Secret Key في الواجهة. تسجيل الدخول والتحقق من دور HR أو المدير العام موجودان في التطبيق. قبل التشغيل الفعلي يجب اختبار صلاحيات RLS والجداول من حساب مخوّل، ثم تحديث قائمة الموظفين من جهاز البصمة. هذا الاختبار لا يحذف ولا يعدّل أي بيانات.</p></article></section>
+<footer class="foot">SARAY TEXTILE HR • تسجيل دخول وصلاحيات • جاهزية تشغيل مرتبطة باختبار Supabase وRLS ومزامنة جهاز البصمة</footer>
 </main>
 <script>
 (() => {
@@ -908,6 +908,34 @@ const localStamp=stamp=>{const d=new Date(stamp);if(isNaN(d))return null;return 
  const observer=new MutationObserver(()=>{if(input.value)apply();});
  for(const id of [...tableBodies,...extraBodies,...selectors]){const el=document.getElementById(id);if(el)observer.observe(el,{childList:true,subtree:true});}
  apply();
+})();
+</script>
+<script>
+(() => {
+ const button=document.getElementById('testConnection'), status=document.getElementById('connectionStatus');
+ if(!button||!status)return;
+ button.addEventListener('click',async()=>{
+  const access=sessionStorage.getItem('saray_hr_access_token');
+  const user=JSON.parse(sessionStorage.getItem('saray_hr_user')||'{}');
+  if(!access||!user.id){status.textContent='سجّل الدخول بحساب HR أو المدير العام أولاً.';status.style.color='#a94442';return;}
+  button.disabled=true;status.textContent='جارٍ اختبار جلسة المستخدم وصلاحية قراءة الموظفين…';status.style.color='#718078';
+  const base='https://xuemhdyuefvkjtbmfcym.supabase.co',key='sb_publishable_ZwUGg3gDs9CCmYEkXX6FiQ_0mIWvWlX';
+  try{
+   const [auth,roles,employees]=await Promise.all([
+    fetch(base+'/auth/v1/user',{headers:{apikey:key,Authorization:'Bearer '+access}}),
+    fetch(base+'/rest/v1/user_roles?select=role&user_id=eq.'+encodeURIComponent(user.id),{headers:{apikey:key,Authorization:'Bearer '+access}}),
+    fetch(base+'/rest/v1/employees?select=id&limit=1',{headers:{apikey:key,Authorization:'Bearer '+access}})
+   ]);
+   if(!auth.ok)throw new Error('جلسة الدخول غير صالحة ('+auth.status+'). أعد تسجيل الدخول.');
+   if(!roles.ok)throw new Error('تعذر قراءة user_roles أو سياسة RLS غير مضبوطة ('+roles.status+').');
+   if(!employees.ok)throw new Error('تعذر قراءة employees أو سياسة RLS غير مضبوطة ('+employees.status+').');
+   const rr=await roles.json(),allowed=rr.some(x=>['hr_manager','general_manager'].includes(String(x.role||'').toLowerCase()));
+   if(!allowed)throw new Error('الحساب لا يحمل دور HR أو المدير العام.');
+   status.textContent='نجح الاتصال: جلسة مستخدم صالحة، الدور مسموح، وقراءة employees متاحة. لم يتم اختبار الكتابة أو جهاز البصمة.';
+   status.style.color='#287a50';
+  }catch(e){status.textContent='فشل الاختبار: '+e.message;status.style.color='#a94442';}
+  finally{button.disabled=false;}
+ });
 })();
 </script>
 </body></html>
