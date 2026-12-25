@@ -285,14 +285,25 @@
   const userBar=document.getElementById('authUserBar');
   const userEmail=document.getElementById('authUserEmail');
   if (saved) {
-    authGate.style.display='none';
-    try {
-      const user=JSON.parse(sessionStorage.getItem('saray_hr_user')||'{}');
-      if(userEmail) userEmail.textContent=user.email||'حساب مسجل';
-    } catch (_) {
-      if(userEmail) userEmail.textContent='حساب مسجل';
-    }
-    if(userBar) userBar.hidden=false;
+    (async()=>{
+      try {
+        const user=JSON.parse(sessionStorage.getItem('saray_hr_user')||'{}');
+        const roleResponse=await fetch(AUTH_SUPABASE_URL+'/rest/v1/user_roles?select=role&user_id=eq.'+encodeURIComponent(user.id||''),{headers:{'apikey':AUTH_SUPABASE_KEY,'Authorization':'Bearer '+saved}});
+        if(!roleResponse.ok) throw new Error('تعذر التحقق من صلاحيات الجلسة المحفوظة.');
+        const roleRows=await roleResponse.json();
+        const allowedRoles=(roleRows||[]).map(x=>String(x.role||'').toLowerCase());
+        if(!allowedRoles.includes('hr_manager')&&!allowedRoles.includes('general_manager')) throw new Error('الحساب غير مخول بدخول النظام.');
+        authGate.style.display='none';
+        if(userEmail) userEmail.textContent=user.email||'حساب مسجل';
+        if(userBar) userBar.hidden=false;
+      } catch(err) {
+        sessionStorage.removeItem('saray_hr_access_token');
+        sessionStorage.removeItem('saray_hr_user');
+        authGate.style.display='flex';
+        if(authError){authError.style.color='#a94442';authError.textContent='انتهت صلاحية الدخول أو تعذر إثبات الدور: '+err.message+' سجّل الدخول مجدداً.';}
+        if(userBar) userBar.hidden=true;
+      }
+    })();
   }
   const signOutBtn=document.getElementById('signOutBtn');
   if(signOutBtn) signOutBtn.addEventListener('click',()=>{
