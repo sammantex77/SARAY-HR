@@ -463,15 +463,16 @@ document.getElementById('testConnection').addEventListener('click',async()=>{con
    const [y,m]=month.value.split('-').map(Number);if(!y||!m)throw Error('اختر الشهر أولاً.');
    const start=month.value+'-01',lastDay=new Date(Date.UTC(y,m,0)).getUTCDate(),end=y+'-'+String(m).padStart(2,'0')+'-'+String(lastDay).padStart(2,'0');
    // Device timestamps are stored as the device wall-clock value. Do not shift them by an extra hour.
-   const fromUtc=new Date(start+'T00:00:00Z').toISOString();
-   const toUtc=new Date(new Date(end+'T00:00:00Z').getTime()+86400000).toISOString();
+   const fromUtc=new Date(new Date(start+'T00:00:00Z').getTime()-86400000).toISOString();
+   const toUtc=new Date(new Date(end+'T00:00:00Z').getTime()+2*86400000).toISOString();
    const [emps,logs,leaves]=await Promise.all([
-    fetchAll('employees?select=id,employee_number,full_name,monthly_salary,additional_salary,employment_status&order=employee_number.asc'),
+    fetchAll('employees?select=id,employee_number,full_name,monthly_salary,additional_salary,employment_status,work_shift&order=employee_number.asc'),
     fetchAll('biometric_logs?select=employee_number,punch_time&punch_time=gte.'+encodeURIComponent(fromUtc)+'&punch_time=lt.'+encodeURIComponent(toUtc)+'&order=punch_time.asc'),
     fetchAll('leave_requests?select=employee_id,start_date,end_date,leave_type,hr_status,manager_status')
    ]);
-   const workdays=daysInMonth(y,m),att=new Map();
-   for(const l of logs){const stamp=String(l.punch_time||'');const dt=new Date(stamp);const date=isNaN(dt)?'':dt.toISOString().slice(0,10);const no=String(l.employee_number??'').trim();if(no&&date>=start&&date<=end){if(!att.has(no))att.set(no,new Set());att.get(no).add(date);}}
+   const workdays=daysInMonth(y,m),att=new Map(),empByNo=new Map(emps.map(e=>[String(e.employee_number||'').trim(),e]));
+   // Night-shift punches before 08:00 are attributed to the previous shift-start date.
+   for(const l of logs){const dt=new Date(String(l.punch_time||''));const no=String(l.employee_number??'').trim();if(!no||isNaN(dt))continue;const emp=empByNo.get(no)||{},mode=String(emp.work_shift||'day_8_18'),isNight=mode==='night_20_8',stamp=dt.toISOString().slice(0,10),clock=dt.toISOString().slice(11,19);let shiftDate=stamp;if(isNight&&clock<'08:00:00'){const prev=new Date(dt.getTime()-86400000);shiftDate=prev.toISOString().slice(0,10);}if(shiftDate>=start&&shiftDate<=end){if(!att.has(no))att.set(no,new Set());att.get(no).add(shiftDate);}}
    const paidLeave=new Map();
    for(const q of leaves){if(String(q.hr_status).toLowerCase()==='approved'&&String(q.manager_status).toLowerCase()==='approved'&&/annual|سنوي|مرض|sick/i.test(String(q.leave_type||''))){const e=emps.find(x=>String(x.id)===String(q.employee_id));if(!e)continue;const no=String(e.employee_number||'').trim();if(!paidLeave.has(no))paidLeave.set(no,new Set());for(const d of workdays)if(d>=q.start_date&&d<=q.end_date)paidLeave.get(no).add(d);}}
    payroll=[];let baseTotal=0,additionalTotal=0,grossTotal=0,dedTotal=0,netTotal=0,excluded=0,flagged=0;
