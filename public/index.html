@@ -466,7 +466,7 @@ document.getElementById('testConnection').addEventListener('click',async()=>{con
    const fromUtc=new Date(new Date(start+'T00:00:00Z').getTime()-86400000).toISOString();
    const toUtc=new Date(new Date(end+'T00:00:00Z').getTime()+2*86400000).toISOString();
    const [emps,logs,leaves]=await Promise.all([
-    fetchAll('employees?select=id,employee_number,full_name,monthly_salary,additional_salary,employment_status,work_shift&order=employee_number.asc'),
+    fetchAll('employees?select=id,employee_number,full_name,monthly_salary,additional_salary,employment_status,work_shift,hire_date&order=employee_number.asc'),
     fetchAll('biometric_logs?select=employee_number,punch_time&punch_time=gte.'+encodeURIComponent(fromUtc)+'&punch_time=lt.'+encodeURIComponent(toUtc)+'&order=punch_time.asc'),
     fetchAll('leave_requests?select=employee_id,start_date,end_date,leave_type,hr_status,manager_status')
    ]);
@@ -478,11 +478,11 @@ document.getElementById('testConnection').addEventListener('click',async()=>{con
    payroll=[];let baseTotal=0,additionalTotal=0,grossTotal=0,dedTotal=0,netTotal=0,excluded=0,flagged=0;
    for(const e of emps){const st=String(e.employment_status||'').trim().toLowerCase(),name=String(e.full_name||'').trim(),salary=Number(e.monthly_salary||0),additional=Number(e.additional_salary||0),gross=salary+additional,placeholder=/اسم يحتاج استكمال|يحتاج استكمال|test employee|sample employee|اسم تجريبي|موظف تجريبي/i.test(name);
     if(['inactive','terminated','resigned','موقوف','منتهي','مستقيل'].includes(st)||placeholder||gross<=0){excluded++;continue;}
-    const no=String(e.employee_number||'').trim(),present=att.get(no)||new Set(),paid=paidLeave.get(no)||new Set(),miss=workdays.filter(d=>!present.has(d)&&!paid.has(d)),dayValue=workdays.length?gross/workdays.length:0;
+    const no=String(e.employee_number||'').trim(),present=att.get(no)||new Set(),paid=paidLeave.get(no)||new Set(),employeeWorkdays=workdays.filter(d=>!e.hire_date||d>=String(e.hire_date).slice(0,10)),miss=employeeWorkdays.filter(d=>!present.has(d)&&!paid.has(d)),dayValue=employeeWorkdays.length?gross/employeeWorkdays.length:0;
     // This remains a review draft: no absence deduction is applied automatically.
     const proposedAbsenceDeduction=Math.min(gross,miss.length*dayValue),proposedNet=Math.max(0,gross-proposedAbsenceDeduction),ded=proposedAbsenceDeduction,net=proposedNet;flagged+=miss.length;baseTotal+=salary;additionalTotal+=additional;grossTotal+=gross;dedTotal+=ded;netTotal+=net;
-    const row={no,name,salary,additional,gross,scheduled:workdays.length,attendance:workdays.filter(d=>present.has(d)).length,absence:miss.length,dayValue,proposedAbsenceDeduction,proposedNet,ded,net};payroll.push(row);
-    const tr=document.createElement('tr');[no,name,money(salary),money(additional),money(gross),workdays.length,row.attendance,miss.length,money(dayValue),money(proposedAbsenceDeduction),money(proposedNet)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});tbody.append(tr);
+    const row={no,name,salary,additional,gross,scheduled:employeeWorkdays.length,attendance:employeeWorkdays.filter(d=>present.has(d)).length,absence:miss.length,dayValue,proposedAbsenceDeduction,proposedNet,ded,net};payroll.push(row);
+    const tr=document.createElement('tr');[no,name,money(salary),money(additional),money(gross),employeeWorkdays.length,row.attendance,miss.length,money(dayValue),money(proposedAbsenceDeduction),money(proposedNet)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td)});tbody.append(tr);
    }
    $('payBaseTotal').textContent=money(baseTotal);$('payAdditionalTotal').textContent=money(additionalTotal);$('payDedTotal').textContent=money(dedTotal);$('payGrossTotal').textContent=money(grossTotal);$('payNetTotal').textContent=money(netTotal);
    status.textContent='تم احتساب '+payroll.length+' موظف للشهر '+month.value+'، واستبعاد '+excluded+' سجل غير مؤهل/راتبه صفر. تم تحليل '+logs.length+' حركة بصمة. الغياب المحتمل '+flagged+' يوم، وإجمالي خصم الغياب المقترح '+money(dedTotal)+' وصافي مقترح '+money(netTotal)+' للمراجعة فقط؛ لا يتم اعتماد أو صرف أو خصم فعلي.';
