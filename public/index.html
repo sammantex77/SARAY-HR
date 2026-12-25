@@ -259,6 +259,11 @@
         throw new Error(msg);
       }
       if (!result.access_token || !result.user) throw new Error('لم تصل استجابة تسجيل دخول مكتملة من Supabase.');
+      const roleResponse=await fetch(AUTH_SUPABASE_URL+'/rest/v1/user_roles?select=role&user_id=eq.'+encodeURIComponent(result.user.id),{headers:{'apikey':AUTH_SUPABASE_KEY,'Authorization':'Bearer '+result.access_token}});
+      if(!roleResponse.ok) throw new Error('تعذر التحقق من صلاحيات الحساب من user_roles. لا يمكن فتح النظام قبل نجاح فحص الصلاحيات.');
+      const roleRows=await roleResponse.json();
+      const allowedRoles=(roleRows||[]).map(x=>String(x.role||'').toLowerCase());
+      if(!allowedRoles.includes('hr_manager')&&!allowedRoles.includes('general_manager')) throw new Error('هذا الحساب غير مصرح له بدخول SARAY HR. الدخول متاح لمدير الموارد البشرية والمدير العام فقط.');
       sessionStorage.setItem('saray_hr_access_token',result.access_token);
       sessionStorage.setItem('saray_hr_user',JSON.stringify({id:result.user.id,email:result.user.email}));
       authError.style.color='#287a50';
