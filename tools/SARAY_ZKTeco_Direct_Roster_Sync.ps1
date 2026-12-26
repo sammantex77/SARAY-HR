@@ -29,18 +29,34 @@ try {
   if (-not $zk.ReadAllUserID()) { throw "Could not read device user list." }
 
   $rows = New-Object System.Collections.Generic.List[object]
-  $userId = ""; $name = ""; $password = ""; $privilege = 0
-  while ($zk.GetAllUserID([ref]$userId, [ref]$privilege, [ref]$password, [ref]$name)) {
-    $id = [string]$userId
-    $displayName = [string]$name
-    $enabled = $true
-    try {
-      $uId = $id; $uName = ""; $uPassword = ""; $uPrivilege = 0; $uEnabled = $false
-      if ($zk.SSR_GetAllUserInfo($uId, [ref]$uName, [ref]$uPassword, [ref]$uPrivilege, [ref]$uEnabled)) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$uName)) { $displayName = [string]$uName }
-        $enabled = [bool]$uEnabled
-      }
-    } catch {}
+  # zkemkeeper COM GetAllUserID expects six by-reference arguments.
+  # Use strongly typed variables to avoid PowerShell COM ref/string conversion errors.
+  $enrollNo = 0
+  $machineNo = 0
+  $deviceName = ""
+  $devicePassword = ""
+  $devicePrivilege = 0
+  $deviceEnabled = $false
+  while ($zk.GetAllUserID(
+      [ref]$enrollNo,
+      [ref]$machineNo,
+      [ref]$deviceName,
+      [ref]$devicePassword,
+      [ref]$devicePrivilege,
+      [ref]$deviceEnabled
+    )) {
+    $id = [string]$enrollNo
+    $displayName = [string]$deviceName
+    $enabled = [bool]$deviceEnabled
+    if ([string]::IsNullOrWhiteSpace($displayName)) {
+      try {
+        $uId = [int]$enrollNo; $uName = ""; $uPassword = ""; $uPrivilege = 0; $uEnabled = $false
+        if ($zk.SSR_GetAllUserInfo($uId, [ref]$uName, [ref]$uPassword, [ref]$uPrivilege, [ref]$uEnabled)) {
+          if (-not [string]::IsNullOrWhiteSpace([string]$uName)) { $displayName = [string]$uName }
+          $enabled = [bool]$uEnabled
+        }
+      } catch {}
+    }
     if (-not [string]::IsNullOrWhiteSpace($id)) {
       $rows.Add([pscustomobject]@{
         employee_number = $id.Trim()
