@@ -26,31 +26,39 @@ try {
   $connected = $zk.Connect_Net($DeviceIP, $DevicePort)
   if (-not $connected) { throw "Could not connect to device ${DeviceIP}:$DevicePort" }
   try { $zk.SetCommPassword($CommKey) | Out-Null } catch {}
-  # Some zkemkeeper SDK builds expose ReadAllUserID with no arguments,
-  # while others do not expose that overload. Treat it as optional and
-  # rely on GetAllUserID enumeration below, which is the actual roster read.
-  try { $null = $zk.ReadAllUserID() } catch {
-    Write-Host "ReadAllUserID overload unavailable in this SDK; continuing with GetAllUserID." -ForegroundColor Yellow
+  # SDK documentation: ReadAllUserID takes the device machine number,
+  # then SSR_GetAllUserInfo(machineNo, enrollNo, name, password, privilege, enabled)
+  # iterates the cached roster. It does NOT take an employee ID as its first argument.
+  $MachineNumber = 1
+  if (-not $zk.ReadAllUserID([int]$MachineNumber)) {
+    throw "ZKTeco ReadAllUserID($MachineNumber) failed; device roster could not be loaded."
   }
 
   $rows = New-Object System.Collections.Generic.List[object]
-  # Avoid SDK-specific COM ref overloads. Enumerate IDs with the commonly
-  # available SSR_GetAllUserInfo method using a numeric employee ID.
-  # The device roster is expected to use numeric enrollment IDs.
-  $rows = New-Object System.Collections.Generic.List[object]
-  for ($candidateId = 1; $candidateId -le 3000; $candidateId++) {
-    $uName = ""; $uPassword = ""; $uPrivilege = 0; $uEnabled = $false
-    try {
-      if ($zk.SSR_GetAllUserInfo([int]$candidateId, [ref]$uName, [ref]$uPassword, [ref]$uPrivilege, [ref]$uEnabled)) {
-        $displayName = [string]$uName
-        if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = "Employee $candidateId" }
-        $rows.Add([pscustomobject]@{
-          employee_number = [string]$candidateId
-          full_name = $displayName.Trim()
-          enabled = [bool]$uEnabled
-        })
-      }
-    } catch {}
+  $enrollNo = ""
+  $uName = ""
+  $uPassword = ""
+  $uPrivilege = 0
+  $uEnabled = $false
+  while ($zk.SSR_GetAllUserInfo(
+      [int]$MachineNumber,
+      [ref]$enrollNo,
+      [ref]$uName,
+      [ref]$uPassword,
+      [ref]$uPrivilege,
+      [ref]$uEnabled
+    )) {
+    $id = [string]$enrollNo
+    $displayName = [string]$uName
+    if (-not [string]::IsNullOrWhiteSpace($id)) {
+      if ([string]::IsNullOrWhiteSpace($displayName)) { $displayName = "Employee $id" }
+      $rows.Add([pscustomobject]@{
+        employee_number = $id.Trim()
+        full_name = $displayName.Trim()
+        enabled = [bool]$uEnabled
+      })
+    }
+    $enrollNo = ""; $uName = ""; $uPassword = ""; $uPrivilege = 0; $uEnabled = $false
   }
   if ($rows.Count -eq 0) { throw "No device users returned; nothing sent." }
 
