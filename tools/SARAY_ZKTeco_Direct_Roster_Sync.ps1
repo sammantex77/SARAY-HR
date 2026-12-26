@@ -26,7 +26,12 @@ try {
   $connected = $zk.Connect_Net($DeviceIP, $DevicePort)
   if (-not $connected) { throw "Could not connect to device ${DeviceIP}:$DevicePort" }
   try { $zk.SetCommPassword($CommKey) | Out-Null } catch {}
-  if (-not $zk.ReadAllUserID()) { throw "Could not read device user list." }
+  # Some zkemkeeper SDK builds expose ReadAllUserID with no arguments,
+  # while others do not expose that overload. Treat it as optional and
+  # rely on GetAllUserID enumeration below, which is the actual roster read.
+  try { $null = $zk.ReadAllUserID() } catch {
+    Write-Host "ReadAllUserID overload unavailable in this SDK; continuing with GetAllUserID." -ForegroundColor Yellow
+  }
 
   $rows = New-Object System.Collections.Generic.List[object]
   # zkemkeeper COM GetAllUserID expects six by-reference arguments.
