@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.cloudflare.com/wrangler.json",
+  "name": "saray-attendance",
+  "main": "saray-attendance-worker-v2.1-roster.js",
+  "compatibility_date": "2026-12-22"
+}
