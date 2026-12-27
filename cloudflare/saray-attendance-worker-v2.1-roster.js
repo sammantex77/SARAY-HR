@@ -16,7 +16,8 @@ export default {
       return new Response("Not found", { status: 404 });
     }
 
-    if (!env.BRIDGE_TOKEN || request.headers.get("X-SARAY-BRIDGE-KEY") !== env.BRIDGE_TOKEN) {
+    const bridgeToken = env.AYMAN_TOKEN || env.BRIDGE_TOKEN;
+    if (!bridgeToken || request.headers.get("X-SARAY-BRIDGE-KEY") !== bridgeToken) {
       return new Response("Unauthorized", { status: 401 });
     }
 
