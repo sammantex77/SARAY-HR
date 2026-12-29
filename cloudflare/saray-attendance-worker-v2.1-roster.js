@@ -1,5 +1,6 @@
 export default {
   async fetch(request, env) {
+    try {
     const u = new URL(request.url);
 
     // Health check
@@ -122,6 +123,14 @@ export default {
       return Response.json({ ok: true, received: rows.length, inserted, duplicates: rows.length - inserted, message: "Batch processed" });
     } catch (err) {
       return Response.json({ ok: false, stage: "network", error: String(err) }, { status: 502 });
+    }
+    } catch (err) {
+      console.error("SARAY attendance Worker uncaught exception:", err?.stack || String(err));
+      return Response.json({
+        ok: false,
+        stage: "worker_uncaught_exception",
+        error: String(err?.message || err || "Unknown Worker error")
+      }, { status: 500 });
     }
   }
 };
